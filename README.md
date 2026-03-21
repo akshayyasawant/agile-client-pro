@@ -71,3 +71,23 @@ Yes, you can!
 To connect a domain, navigate to Project > Settings > Domains and click Connect Domain.
 
 Read more here: [Setting up a custom domain](https://docs.lovable.dev/features/custom-domain#custom-domain)
+
+---
+
+## Backend Server
+
+This repository includes a simple Node/Express server used by the client dashboard to forward PDF files to an AI task prediction model.
+
+### Running the server locally
+
+1. Install dependencies (server dependencies are included alongside the frontend):
+   ```sh
+   npm install
+   ```
+2. Start the backend server:
+   ```sh
+   npm run server
+   ```
+3. The server listens on port `5000` by default and exposes the endpoint `POST /api/predict-tasks`.
+
+The frontend expects this endpoint to be available when uploading project description PDFs. Adjust CORS or proxy configuration if needed.

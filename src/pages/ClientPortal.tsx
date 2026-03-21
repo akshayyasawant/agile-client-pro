@@ -3,10 +3,66 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
 import { useNavigate } from "react-router-dom";
-import { ArrowLeft, CheckCircle2, Clock, FileText, Calendar, Download } from "lucide-react";
+import { ArrowLeft, CheckCircle2, Clock, FileText, Calendar, Download, Upload, Zap, Loader } from "lucide-react";
+import { useState, useRef } from "react";
 
 const ClientPortal = () => {
   const navigate = useNavigate();
+  const [uploadedPDF, setUploadedPDF] = useState<string | null>(null);
+  const [pdfFile, setPdfFile] = useState<File | null>(null);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const [isLoading, setIsLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [predictedTasks, setPredictedTasks] = useState<{
+    stage: string;
+    tasks: string[];
+    estimatedDays?: number;
+  }[] | null>(null);
+
+  const handlePDFUpload = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (file && file.type === "application/pdf") {
+      setUploadedPDF(file.name);
+      setPdfFile(file);
+      setPredictedTasks(null);
+      setError(null);
+    } else {
+      setError("Please upload a valid PDF file.");
+    }
+  };
+
+  const predictTasks = async () => {
+    if (!pdfFile) {
+      setError("No file to predict.");
+      return;
+    }
+
+    setIsLoading(true);
+    setError(null);
+
+    try {
+      const formData = new FormData();
+      formData.append("file", pdfFile, pdfFile.name);
+
+      const res = await fetch("/api/predict-tasks", {
+        method: "POST",
+        body: formData,
+      });
+
+      if (!res.ok) {
+        throw new Error("Prediction API returned an error");
+      }
+
+      const data = await res.json();
+      // expect data to be { stages: [{ stage: '', tasks: [..] }, ... ] }
+      setPredictedTasks(data.stages || data);
+    } catch (err: any) {
+      console.error(err);
+      setError(err.message || "Failed to predict tasks");
+    } finally {
+      setIsLoading(false);
+    }
+  }; 
 
   const milestones = [
     { title: "Initial Setup", status: "completed", date: "Jan 15, 2025" },
@@ -43,6 +99,7 @@ const ClientPortal = () => {
         return "bg-muted text-muted-foreground border-border";
     }
   };
+
 
   return (
     <div className="min-h-screen bg-gradient-to-b from-background to-muted/30">
@@ -159,6 +216,113 @@ const ClientPortal = () => {
             </CardContent>
           </Card>
         </div>
+
+        {/* Project Task Prediction */}
+        <Card className="mt-6">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <Zap className="w-5 h-5 text-warning" />
+              AI Project Task Prediction
+            </CardTitle>
+            <CardDescription>Upload your project description PDF to predict tasks for each project stage</CardDescription>
+          </CardHeader>
+          <CardContent>
+            {error && <p className="text-sm text-destructive mb-4">{error}</p>}
+            {!uploadedPDF ? (
+              <div className="border-2 border-dashed border-muted-foreground/30 rounded-lg p-8 text-center">
+                <div className="flex flex-col items-center gap-3">
+                  <div className="w-12 h-12 rounded-full bg-primary/10 flex items-center justify-center">
+                    <Upload className="w-6 h-6 text-primary" />
+                  </div>
+                  <div>
+                    <p className="font-medium text-sm mb-1">Upload Project Description</p>
+                    <p className="text-xs text-muted-foreground">PDF format only</p>
+                  </div>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => fileInputRef.current?.click()}
+                  >
+                    Choose PDF
+                  </Button>
+                </div>
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept=".pdf"
+                  onChange={handlePDFUpload}
+                  className="hidden"
+                />
+              </div>
+            ) : (
+              <>
+                <div className="mb-6 p-4 bg-accent/10 border border-accent/20 rounded-lg flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <FileText className="w-5 h-5 text-accent" />
+                    <div>
+                      <p className="font-medium text-sm">{uploadedPDF}</p>
+                      <p className="text-xs text-muted-foreground">Ready for analysis</p>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => {
+                        setUploadedPDF(null);
+                        setPdfFile(null);
+                        setPredictedTasks(null);
+                        setError(null);
+                      }}
+                    >
+                      Clear
+                    </Button>
+                    {!isLoading && !predictedTasks && (
+                      <Button size="sm" onClick={predictTasks}>
+                        Predict Tasks
+                      </Button>
+                    )}
+                  </div>
+                </div>
+                {error && (
+                  <p className="text-sm text-destructive mb-4">{error}</p>
+                )}
+                {isLoading ? (
+                  <div className="flex items-center justify-center py-12 gap-2">
+                    <Loader className="w-5 h-5 text-primary animate-spin" />
+                    <p className="text-muted-foreground">Analyzing project description and predicting tasks...</p>
+                  </div>
+                ) : predictedTasks ? (
+                  <div className="space-y-4">
+                    <p className="text-sm font-medium text-muted-foreground mb-4">
+                      Predicted Project Timeline: {predictedTasks.reduce((sum, stage) => sum + (stage.estimatedDays || 0), 0)} days
+                    </p>
+                    {predictedTasks.map((stage, index) => (
+                      <div key={index} className="border rounded-lg p-4">
+                        <div className="flex items-center justify-between mb-3">
+                          <h4 className="font-semibold text-sm">{stage.stage}</h4>
+                          {stage.estimatedDays !== undefined && (
+                            <Badge variant="outline" className="bg-secondary/10 text-secondary border-secondary/20">
+                              ~{stage.estimatedDays} days
+                            </Badge>
+                          )}
+                        </div>
+                        <ul className="space-y-2">
+                          {stage.tasks.map((task, taskIndex) => (
+                            <li key={taskIndex} className="flex items-start gap-2 text-sm">
+                              <CheckCircle2 className="w-4 h-4 text-primary mt-0.5 flex-shrink-0" />
+                              <span className="text-muted-foreground">{task}</span>
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    ))}
+                  </div>
+                ) : null}
+              </>
+            )}
+          </CardContent>
+        </Card>
 
         {/* Next Steps */}
         <Card className="mt-6 bg-gradient-to-br from-primary/5 to-secondary/5 border-primary/20">

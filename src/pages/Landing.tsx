@@ -69,7 +69,10 @@ const Landing = () => {
           <nav className="hidden md:flex items-center gap-6">
             <a href="#features" className="text-sm text-muted-foreground hover:text-foreground transition-colors">Features</a>
             <a href="#integrations" className="text-sm text-muted-foreground hover:text-foreground transition-colors">Integrations</a>
-            <Button variant="ghost" onClick={() => navigate("/admin")}>Admin</Button>
+            <div className="flex items-center gap-2">
+              <Button variant="ghost" onClick={() => navigate("/admin")}>Admin Login</Button>
+              <Button variant="ghost" onClick={() => navigate("/client")}>Client Login</Button>
+            </div>
             <Button onClick={() => navigate("/onboard")}>Start Onboarding</Button>
           </nav>
         </div>
